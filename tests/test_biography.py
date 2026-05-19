@@ -1,7 +1,15 @@
-"""Tests for biography mock generator."""
+"""Tests for biography mock generator and MiMo provider routing."""
+import os
+from unittest.mock import patch, AsyncMock
+
 import pytest
 
-from kairos.biography import _mock_biography, generate_biography
+from kairos.biography import (
+    _mock_biography,
+    _call_mimo,
+    _call_gateway,
+    generate_biography,
+)
 from kairos.profile import (
     Activity,
     Capital,
@@ -62,6 +70,96 @@ def test_mock_biography_handles_empty_activity():
 @pytest.mark.asyncio
 async def test_generate_biography_falls_back_to_mock_when_no_key():
     p = make_profile()
-    # No KAIROS_LLM_API_KEY in env, default provider mock
-    bio = await generate_biography(p)
+    # Default provider is mimo, but no KAIROS_LLM_API_KEY → mock fallback.
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop("KAIROS_LLM_API_KEY", None)
+        os.environ.pop("KAIROS_LLM_PROVIDER", None)
+        bio = await generate_biography(p)
     assert len(bio.split("\n\n")) == 2
+
+
+@pytest.mark.asyncio
+async def test_mimo_provider_defaults_to_v25_pro_model():
+    """MiMo branch must default to mimo-v2.5-pro and the MiMo Orbit base URL."""
+    p = make_profile()
+    captured = {}
+
+    async def fake_openai(profile, *, api_key, model, base_url):
+        captured["api_key"] = api_key
+        captured["model"] = model
+        captured["base_url"] = base_url
+        return "P1.\n\nP2."
+
+    with patch("kairos.biography._call_openai", new=fake_openai):
+        bio = await _call_mimo(p, api_key="k_test", model="", base_url=None)
+
+    assert bio == "P1.\n\nP2."
+    assert captured["model"] == "mimo-v2.5-pro"
+    assert captured["base_url"] == "https://api.xiaomimimo.com"
+    assert captured["api_key"] == "k_test"
+
+
+@pytest.mark.asyncio
+async def test_mimo_provider_respects_model_override():
+    p = make_profile()
+    captured = {}
+
+    async def fake_openai(profile, *, api_key, model, base_url):
+        captured["model"] = model
+        return "P1.\n\nP2."
+
+    with patch("kairos.biography._call_openai", new=fake_openai):
+        await _call_mimo(p, api_key="k", model="mimo-v2.5", base_url=None)
+
+    assert captured["model"] == "mimo-v2.5"
+
+
+@pytest.mark.asyncio
+async def test_generate_biography_routes_mimo_when_key_set():
+    p = make_profile()
+    captured = {}
+
+    async def fake_mimo(profile, *, api_key, model, base_url):
+        captured["called"] = True
+        captured["model"] = model
+        captured["base_url"] = base_url
+        return "Para 1.\n\nPara 2."
+
+    with patch.dict(os.environ, {
+        "KAIROS_LLM_PROVIDER": "mimo",
+        "KAIROS_LLM_API_KEY": "k_real",
+    }, clear=False):
+        os.environ.pop("KAIROS_LLM_MODEL", None)
+        os.environ.pop("KAIROS_LLM_BASE_URL", None)
+        with patch("kairos.biography._call_mimo", new=fake_mimo):
+            bio = await generate_biography(p)
+
+    assert captured.get("called") is True
+    assert bio == "Para 1.\n\nPara 2."
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_requires_base_url():
+    p = make_profile()
+    with pytest.raises(ValueError, match="KAIROS_LLM_BASE_URL"):
+        await _call_gateway(p, api_key="", model="mimo-v2.5-pro", base_url=None)
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_passes_model_through():
+    p = make_profile()
+    captured = {}
+
+    async def fake_openai(profile, *, api_key, model, base_url):
+        captured["model"] = model
+        captured["base_url"] = base_url
+        return "G1.\n\nG2."
+
+    with patch("kairos.biography._call_openai", new=fake_openai):
+        await _call_gateway(
+            p, api_key="", model="mimo-v2.5-pro", base_url="http://127.0.0.1:20128"
+        )
+
+    assert captured["model"] == "mimo-v2.5-pro"
+    assert captured["base_url"] == "http://127.0.0.1:20128"
+

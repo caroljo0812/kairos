@@ -1,14 +1,23 @@
 """Biography generator — turns a structured WalletProfile into a 2-paragraph
 human-readable narrative via an LLM.
 
+Default biographer: **Xiaomi MiMo v2.5 Pro** (mimo-v2.5-pro). MiMo is a
+reasoning-strong, code-and-narrative-tuned LLM well suited to converting
+structured onchain telemetry into a factual biography paragraph. The provider
+defaults are tuned for it; other providers stay available as drop-in swaps.
+
 Supports multiple providers, configured via env:
-  KAIROS_LLM_PROVIDER = openai | mimo | together | mock
+  KAIROS_LLM_PROVIDER = mimo | openai | together | gateway | mock
   KAIROS_LLM_API_KEY  = <provider key>
-  KAIROS_LLM_MODEL    = <model name>
+  KAIROS_LLM_MODEL    = <model name, default mimo-v2.5-pro for mimo>
   KAIROS_LLM_BASE_URL = <override base url, optional>
 
 The 'mock' provider produces a deterministic biography without calling out —
 useful for tests and offline demos.
+
+The 'gateway' provider talks to a local OpenAI-compatible gateway (e.g. an
+internal Hermes/LiteLLM proxy) and lets you route to any model the gateway
+exposes (cx/gpt-5.5, kr/claude-opus-4.7, openrouter/*, etc.).
 """
 from __future__ import annotations
 import os
@@ -142,13 +151,34 @@ async def _call_together(profile: WalletProfile, *, api_key: str, model: str) ->
 
 
 async def _call_mimo(profile: WalletProfile, *, api_key: str, model: str, base_url: str | None) -> str:
-    # MiMo Orbit currently exposes an OpenAI-compatible chat endpoint;
-    # base_url should point at the MiMo gateway. Fall back to OpenAI shape.
+    """Call Xiaomi MiMo (default biographer).
+
+    MiMo Orbit exposes an OpenAI-compatible chat endpoint. We default to
+    ``mimo-v2.5-pro`` which is the reasoning-tuned variant best suited for
+    structured-input → narrative-output tasks like onchain biographies.
+    """
     return await _call_openai(
         profile,
         api_key=api_key,
-        model=model or "mimo-pro",
+        model=model or "mimo-v2.5-pro",
         base_url=base_url or "https://api.xiaomimimo.com",
+    )
+
+
+async def _call_gateway(profile: WalletProfile, *, api_key: str, model: str, base_url: str | None) -> str:
+    """Call any OpenAI-compatible gateway (Hermes/LiteLLM/internal proxy).
+
+    Useful when MiMo-Pro is fronted by a gateway alongside other models.
+    Pass model id verbatim (e.g. ``mimo-v2.5-pro``, ``cx/gpt-5.5``,
+    ``kr/claude-opus-4.7``).
+    """
+    if not base_url:
+        raise ValueError("KAIROS_LLM_BASE_URL is required for the gateway provider")
+    return await _call_openai(
+        profile,
+        api_key=api_key or "sk-gateway-noauth",
+        model=model or "mimo-v2.5-pro",
+        base_url=base_url,
     )
 
 
@@ -163,20 +193,31 @@ async def generate_biography(
     """Generate a 2-paragraph biography for a wallet profile.
 
     Returns plain text. Provider defaults are pulled from environment.
+    Default provider is **mimo** (Xiaomi MiMo v2.5 Pro). Falls back to the
+    deterministic mock generator when no API key is configured so the
+    service stays fully runnable offline.
     """
-    provider = (provider or os.environ.get("KAIROS_LLM_PROVIDER", "mock")).lower()
+    provider = (provider or os.environ.get("KAIROS_LLM_PROVIDER", "mimo")).lower()
     api_key = api_key or os.environ.get("KAIROS_LLM_API_KEY") or ""
-    model = model or os.environ.get("KAIROS_LLM_MODEL") or "gpt-4o-mini"
+    model = model or os.environ.get("KAIROS_LLM_MODEL") or ""
     base_url = base_url or os.environ.get("KAIROS_LLM_BASE_URL") or None
 
-    if provider == "mock" or not api_key:
+    if provider == "mock":
         return _mock_biography(profile)
 
-    if provider == "openai":
-        return await _call_openai(profile, api_key=api_key, model=model, base_url=base_url)
-    if provider == "together":
-        return await _call_together(profile, api_key=api_key, model=model)
+    # Gateway provider only needs base_url; everything else needs an api_key.
+    if provider != "gateway" and not api_key:
+        return _mock_biography(profile)
+
     if provider == "mimo":
         return await _call_mimo(profile, api_key=api_key, model=model, base_url=base_url)
+    if provider == "openai":
+        return await _call_openai(
+            profile, api_key=api_key, model=model or "gpt-4o-mini", base_url=base_url
+        )
+    if provider == "together":
+        return await _call_together(profile, api_key=api_key, model=model)
+    if provider == "gateway":
+        return await _call_gateway(profile, api_key=api_key, model=model, base_url=base_url)
 
     raise ValueError(f"Unknown LLM provider: {provider}")

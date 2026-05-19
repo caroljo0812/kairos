@@ -68,15 +68,47 @@ async def root() -> dict[str, Any]:
         "name": "KAIROS",
         "version": __version__,
         "description": "Onchain Memory & Context Engine for Wallets",
+        "biographer": {
+            "default_provider": "mimo",
+            "default_model": "mimo-v2.5-pro",
+            "active_provider": os.environ.get("KAIROS_LLM_PROVIDER", "mimo"),
+            "active_model": os.environ.get("KAIROS_LLM_MODEL") or "mimo-v2.5-pro",
+        },
         "endpoints": [
             "/health",
             "/chains",
+            "/provider",
             "/profile/{address}",
             "/biography/{address}",
             "/context/{address}",
             "/demo",
         ],
         "supported_chains": list(CHAINS.keys()),
+    }
+
+
+@app.get("/provider")
+async def provider_info() -> dict[str, Any]:
+    """Inspect which LLM provider/model the biographer is currently using."""
+    provider = os.environ.get("KAIROS_LLM_PROVIDER", "mimo").lower()
+    api_key_set = bool(os.environ.get("KAIROS_LLM_API_KEY"))
+    base_url = os.environ.get("KAIROS_LLM_BASE_URL") or None
+    model = os.environ.get("KAIROS_LLM_MODEL") or (
+        "mimo-v2.5-pro" if provider in ("mimo", "gateway") else "gpt-4o-mini"
+    )
+    # Effective behavior: if no key (and not gateway), we fall back to mock.
+    effective = provider
+    if provider != "gateway" and provider != "mock" and not api_key_set:
+        effective = "mock"
+    return {
+        "configured_provider": provider,
+        "configured_model": model,
+        "configured_base_url": base_url,
+        "api_key_present": api_key_set,
+        "effective_provider": effective,
+        "default_provider": "mimo",
+        "default_model": "mimo-v2.5-pro",
+        "supported_providers": ["mimo", "openai", "together", "gateway", "mock"],
     }
 
 
@@ -157,7 +189,8 @@ async def get_biography(
         "address": addr,
         "biography": bio,
         "generated_at": int(time.time()),
-        "provider": os.environ.get("KAIROS_LLM_PROVIDER", "mock"),
+        "provider": os.environ.get("KAIROS_LLM_PROVIDER", "mimo"),
+        "model": os.environ.get("KAIROS_LLM_MODEL") or "mimo-v2.5-pro",
     }
     cache.set(cache_key, payload)
     return payload
@@ -190,7 +223,8 @@ async def get_context(
         "profile": profile.to_dict(),
         "biography": bio,
         "generated_at": int(time.time()),
-        "provider": os.environ.get("KAIROS_LLM_PROVIDER", "mock"),
+        "provider": os.environ.get("KAIROS_LLM_PROVIDER", "mimo"),
+        "model": os.environ.get("KAIROS_LLM_MODEL") or "mimo-v2.5-pro",
     }
     cache.set(cache_key, payload)
     return payload

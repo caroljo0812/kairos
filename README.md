@@ -1,8 +1,8 @@
 # KAIROS
 
-> Onchain Memory & Context Engine for Wallets
+> Onchain Memory & Context Engine for Wallets — biographied by **Xiaomi MiMo v2.5 Pro**.
 
-Every wallet has a story. KAIROS reads onchain history across multiple EVM chains, builds a structured memory profile, and generates a human-readable biography. dApps query KAIROS for context-aware UX: "this wallet is a high-volume DeFi trader on Base who staked 12 days ago" instead of treating every connect as a cold start.
+Every wallet has a story. KAIROS reads onchain history across multiple EVM chains, builds a structured memory profile, and uses **MiMo v2.5 Pro** to turn that telemetry into a human-readable biography. dApps query KAIROS for context-aware UX: "this wallet is a high-volume DeFi trader on Base who staked 12 days ago" instead of treating every connect as a cold start.
 
 ```
 0xd8da6bf26964af9d7eed9e03e53415d37aa96045
@@ -25,6 +25,35 @@ Wallets are stateful. dApps treat them as cold UUIDs. KAIROS is the missing cont
 - **Narrative routing** — DeFi traders see DeFi flows, NFT collectors see NFT flows.
 - **Open SDK** — drop-in for any wallet, dApp, or agent.
 
+## Powered by Xiaomi MiMo v2.5 Pro
+
+The biography layer defaults to **`mimo-v2.5-pro`** through Xiaomi's MiMo Orbit
+OpenAI-compatible API. MiMo's reasoning training makes it strong at the exact
+shape of work KAIROS needs: take a structured wallet profile (200+ fields) and
+emit a factual, two-paragraph biography that cites real numbers without
+hallucinating protocols.
+
+```bash
+KAIROS_LLM_PROVIDER=mimo
+KAIROS_LLM_MODEL=mimo-v2.5-pro          # default
+KAIROS_LLM_API_KEY=mimo_xxx             # from platform.xiaomimimo.com
+# optional override:
+KAIROS_LLM_BASE_URL=https://api.xiaomimimo.com
+```
+
+Other providers (`openai`, `together`, `gateway`, `mock`) are drop-in swaps —
+the prompt and provider routing are model-agnostic. The `gateway` provider
+points at any local OpenAI-compatible proxy so you can route MiMo + other
+models through one URL.
+
+Inspect the active biographer at runtime:
+
+```bash
+curl http://localhost:8080/provider
+# {"configured_provider":"mimo","configured_model":"mimo-v2.5-pro",
+#  "effective_provider":"mimo","api_key_present":true,...}
+```
+
 ## What you get
 
 - `GET /profile/{address}` — structured JSON: activity, capital, protocols, categories, narratives, risk
@@ -45,16 +74,16 @@ Wallets are stateful. dApps treat them as cold UUIDs. KAIROS is the missing cont
 ┌─────────────────────────────────────────────────────┐
 │              KAIROS Context Engine                  │
 │                                                     │
-│  ┌───────────┐   ┌──────────┐   ┌──────────────┐    │
-│  │  fetch    │──▶│ profile  │──▶│  biography   │    │
-│  │  RPC +    │   │ aggregate│   │   LLM        │    │
-│  │  explorer │   │  enrich  │   │   provider   │    │
-│  └───────────┘   └──────────┘   └──────────────┘    │
+│  ┌───────────┐   ┌──────────┐   ┌──────────────────┐│
+│  │  fetch    │──▶│ profile  │──▶│   biography      ││
+│  │  RPC +    │   │ aggregate│   │   MiMo v2.5 Pro  ││
+│  │  explorer │   │  enrich  │   │   (default)      ││
+│  └───────────┘   └──────────┘   └──────────────────┘│
 │        │              │                 │           │
 │        ▼              ▼                 ▼           │
-│   eth_getBalance  protocols.py    OpenAI / MiMo /   │
-│   txlist          (registry)      Together / mock   │
-│   (Etherscan v2,                                    │
+│   eth_getBalance  protocols.py    mimo │ openai │   │
+│   txlist          (registry)      together │       │
+│   (Etherscan v2,                  gateway │ mock   │
 │    Blockscout v2)                                   │
 └─────────────────────────────────────────────────────┘
        │
@@ -162,9 +191,10 @@ Environment variables (or `.env`):
 |---|---|---|
 | `KAIROS_RPC_<CHAIN>` | publicnode.com | RPC URL per chain |
 | `KAIROS_ETHERSCAN_API_KEY` | none | Full tx history (5000/day free tier) |
-| `KAIROS_LLM_PROVIDER` | `mock` | `openai`, `mimo`, `together`, `mock` |
-| `KAIROS_LLM_API_KEY` | none | LLM provider key |
-| `KAIROS_LLM_MODEL` | `gpt-4o-mini` | model name |
+| `KAIROS_LLM_PROVIDER` | `mimo` | `mimo` (default), `openai`, `together`, `gateway`, `mock` |
+| `KAIROS_LLM_API_KEY` | none | LLM provider key (MiMo Orbit key when provider=mimo) |
+| `KAIROS_LLM_MODEL` | `mimo-v2.5-pro` | model name |
+| `KAIROS_LLM_BASE_URL` | provider default | override for gateway / self-hosted MiMo |
 | `KAIROS_CACHE_TTL_SECONDS` | `3600` | response cache TTL |
 | `KAIROS_CACHE_DIR` | none | enable disk cache |
 | `KAIROS_HOST` | `0.0.0.0` | server host |
