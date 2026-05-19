@@ -4,6 +4,15 @@
 
 Every wallet has a story. KAIROS reads onchain history across multiple EVM chains, builds a structured memory profile, and uses **MiMo v2.5 Pro** to turn that telemetry into a human-readable biography. dApps query KAIROS for context-aware UX: "this wallet is a high-volume DeFi trader on Base who staked 12 days ago" instead of treating every connect as a cold start.
 
+## Demo
+
+![KAIROS landing page with the MiMo v2.5 Pro badge](assets/demo-landing.png)
+
+A live wallet lookup (vitalik.eth on Base) — biography, identity stats, narratives, top protocols, and native balances. The biography is fronted by `mimo-v2.5-pro` (falls back to a deterministic mock generator when no API key is configured, so the demo runs offline).
+
+![KAIROS lookup result for vitalik.eth — biography, identity, narratives, top protocols](assets/demo-lookup.png)
+
+
 ```
 0xd8da6bf26964af9d7eed9e03e53415d37aa96045
 
