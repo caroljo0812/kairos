@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KAIROS — Onchain Memory & Context Engine</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #14141c;
+    --panel-2: #1c1c28;
+    --border: #2a2a3a;
+    --fg: #e8e8f0;
+    --fg-muted: #8a8aa0;
+    --accent: #ffb86c;
+    --accent-2: #8be9fd;
+    --good: #50fa7b;
+    --bad: #ff6b6b;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    background: radial-gradient(circle at 0% 0%, #1a1830 0%, var(--bg) 60%);
+    color: var(--fg);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  header {
+    padding: 28px 40px 0;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  header h1 .accent { color: var(--accent); }
+  header .tagline {
+    color: var(--fg-muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 32px 40px 80px;
+  }
+  .form {
+    display: flex;
+    gap: 12px;
+    margin: 24px 0 32px;
+  }
+  .form input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: var(--font-mono);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form input:focus { border-color: var(--accent); }
+  .form button {
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.05s;
+  }
+  .form button:hover { opacity: 0.9; }
+  .form button:active { transform: translateY(1px); }
+  .form button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+    font-size: 13px;
+  }
+  .examples span {
+    color: var(--fg-muted);
+    margin-right: 4px;
+  }
+  .examples button {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--fg-muted);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .examples button:hover { color: var(--accent); border-color: var(--accent); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--fg-muted);
+  }
+  .panel .biography p {
+    margin: 0 0 12px;
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  .panel .biography p:last-child { margin-bottom: 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--fg-muted);
+  }
+  .stat .value {
+    font-size: 22px;
+    font-weight: 600;
+    margin-top: 4px;
+    font-family: var(--font-mono);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .tag {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--accent-2);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+  .tag.risk { color: var(--bad); }
+  .tag.good { color: var(--good); }
+  .protocols {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .protocol-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--panel-2);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .protocol-row .chain {
+    color: var(--fg-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+  .protocol-row .count {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .loading {
+    text-align: center;
+    color: var(--fg-muted);
+    padding: 60px;
+    font-size: 14px;
+  }
+  .error {
+    color: var(--bad);
+    background: rgba(255, 107, 107, 0.1);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .meta {
+    font-size: 12px;
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    margin-top: 8px;
+  }
+  details { margin-top: 12px; }
+  details summary {
+    cursor: pointer;
+    color: var(--fg-muted);
+    font-size: 13px;
+  }
+  details pre {
+    background: var(--panel-2);
+    padding: 12px;
+    border-radius: 6px;
+    overflow: auto;
+    font-size: 11px;
+    color: var(--fg-muted);
+    max-height: 360px;
+  }
+  footer {
+    text-align: center;
+    color: var(--fg-muted);
+    font-size: 12px;
+    padding: 32px;
+  }
+  footer a { color: var(--accent-2); text-decoration: none; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>KAIROS<span class="accent">.</span></h1>
+    <span class="tagline">Onchain Memory & Context Engine for Wallets</span>
+  </header>
+
+  <main>
+    <p style="color: var(--fg-muted); margin: 8px 0 0;">
+      Every wallet has a story. KAIROS reads onchain history, builds a structured memory
+      profile, and generates a human-readable biography. dApps query this for context-aware UX.
+    </p>
+
+    <form class="form" onsubmit="lookup(event)">
+      <input id="addr" placeholder="0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" autocomplete="off" />
+      <button type="submit" id="btn">Read Wallet</button>
+    </form>
+
+    <div class="examples">
+      <span>try:</span>
+      <button onclick="setAddr('0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045')">vitalik.eth</button>
+      <button onclick="setAddr('0xfEC4F8aD7c40Cf09d24Df54c6B8DC8b4f6fbC0F8')">a Base trader</button>
+      <button onclick="setAddr('0x47ac0Fb4F2D84898e4D9E7b4DaB3C24507a6D503')">Binance hot</button>
+    </div>
+
+    <div id="output"></div>
+  </main>
+
+  <footer>
+    KAIROS v0.1 — open source MIT • <a href="/docs" target="_blank">API docs</a>
+  </footer>
+
+<script>
+  const API_BASE = window.KAIROS_API_BASE || `${location.protocol}//${location.host}`;
+
+  function setAddr(a) {
+    document.getElementById('addr').value = a;
+  }
+
+  async function lookup(ev) {
+    if (ev) ev.preventDefault();
+    const addr = document.getElementById('addr').value.trim();
+    const out = document.getElementById('output');
+    const btn = document.getElementById('btn');
+    if (!addr) return;
+    if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
+      out.innerHTML = `<div class="error">Invalid EVM address.</div>`;
+      return;
+    }
+    btn.disabled = true;
+    out.innerHTML = `<div class="loading">Reading onchain history across 5 chains…</div>`;
+    try {
+      const r = await fetch(`${API_BASE}/context/${addr}`);
+      if (!r.ok) {
+        const err = await r.text();
+        throw new Error(`HTTP ${r.status}: ${err}`);
+      }
+      const ctx = await r.json();
+      render(ctx);
+    } catch (e) {
+      out.innerHTML = `<div class="error">${e.message}</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function render(ctx) {
+    const p = ctx.profile;
+    const a = p.activity;
+    const c = p.capital;
+    const out = document.getElementById('output');
+
+    const bioPara = ctx.biography.split(/\n\n+/).map(s => `<p>${escapeHtml(s)}</p>`).join('');
+
+    const stats = [
+      ['Age', a.age_days != null ? `${a.age_days}d` : '—'],
+      ['Transactions', a.total_txs],
+      ['Success', `${(a.success_rate * 100).toFixed(0)}%`],
+      ['Active chains', a.chains_active.length],
+      ['Native ETH eq', c.total_native_eth_equiv.toFixed(4)],
+      ['Days active', a.days_active],
+    ];
+
+    const narrativeTags = p.narratives.map(n => `<span class="tag good">${escapeHtml(n)}</span>`).join('');
+    const riskTags = p.risk.notes.map(n => `<span class="tag risk">${escapeHtml(n)}</span>`).join('');
+
+    const protocolRows = p.protocols.slice(0, 8).map(pr =>
+      `<div class="protocol-row">
+        <div><span>${escapeHtml(pr.name)}</span> <span class="chain">${escapeHtml(pr.category)} / ${escapeHtml(pr.chain)}</span></div>
+        <div class="count">${pr.interactions}×</div>
+      </div>`
+    ).join('') || '<div class="protocol-row"><span>No recognized protocols.</span></div>';
+
+    const balances = Object.entries(c.native_by_chain).map(([k, v]) =>
+      `<div class="protocol-row"><div>${escapeHtml(k)}</div><div class="count">${v.toFixed(4)}</div></div>`
+    ).join('');
+
+    out.innerHTML = `
+      <div class="panel">
+        <h2>Biography</h2>
+        <div class="biography">${bioPara}</div>
+        <div class="meta">Provider: ${escapeHtml(ctx.provider)} • Generated ${new Date(ctx.generated_at * 1000).toLocaleString()}</div>
+      </div>
+
+      <div class="panel">
+        <h2>Identity</h2>
+        <div class="grid">${stats.map(s => `
+          <div class="stat">
+            <div class="label">${s[0]}</div>
+            <div class="value">${s[1]}</div>
+          </div>`).join('')}
+        </div>
+        ${narrativeTags ? `<div style="margin-top:14px;"><div class="label" style="font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;">Narratives</div><div class="tags">${narrativeTags}</div></div>` : ''}
+        ${riskTags ? `<div style="margin-top:14px;"><div class="label" style="font-size:11px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;">Risk signals</div><div class="tags">${riskTags}</div></div>` : ''}
+      </div>
+
+      <div class="panel">
+        <h2>Top protocols</h2>
+        <div class="protocols">${protocolRows}</div>
+      </div>
+
+      <div class="panel">
+        <h2>Native balances</h2>
+        <div class="protocols">${balances}</div>
+      </div>
+
+      <details>
+        <summary>raw profile JSON</summary>
+        <pre>${escapeHtml(JSON.stringify(p, null, 2))}</pre>
+      </details>
+    `;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+</script>
+</body>
+</html>
